@@ -1,0 +1,182 @@
+
+{% extends "base.html" %}
+
+{% block title %}Profile - Velodrome Detection System{% endblock %}
+
+{% block extra_css %}
+<style>
+    .profile-card {
+        border-radius: 15px;
+        box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+    }
+    .profile-header {
+        background-color: #f8f9fa;
+        border-radius: 15px 15px 0 0;
+        padding: 2rem;
+        text-align: center;
+        position: relative;
+    }
+    .profile-avatar {
+        width: 120px;
+        height: 120px;
+        border-radius: 50%;
+        background-color: #e9ecef;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 3rem;
+        color: #6c757d;
+        margin: 0 auto 1rem;
+    }
+    .profile-role {
+        display: inline-block;
+        padding: 0.25rem 0.75rem;
+        border-radius: 1rem;
+        font-size: 0.8rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        margin-top: 0.5rem;
+    }
+    .role-admin {
+        background-color: #dc3545;
+        color: white;
+    }
+    .role-user {
+        background-color: #0d6efd;
+        color: white;
+    }
+    .profile-body {
+        padding: 2rem;
+    }
+    .info-label {
+        font-weight: 600;
+        color: #6c757d;
+    }
+    .info-value {
+        font-size: 1.1rem;
+    }
+    .section-divider {
+        margin: 2rem 0;
+        border-top: 1px solid #dee2e6;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col">
+        <h1 class="h3"><i class="fas fa-id-card me-2"></i>User Profile</h1>
+        <p class="text-muted">View and update your profile information</p>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-4 mb-4">
+        <div class="card profile-card">
+            <div class="profile-header">
+                <div class="profile-avatar">
+                    <i class="fas fa-user"></i>
+                </div>
+                <h4 class="mb-0">{{ current_user.username }}</h4>
+                <div class="profile-role role-{{ current_user.role }}">{{ current_user.role }}</div>
+            </div>
+            <div class="profile-body">
+                <div class="mb-3">
+                    <div class="info-label">Email</div>
+                    <div class="info-value">{{ current_user.email }}</div>
+                </div>
+                <div class="mb-3">
+                    <div class="info-label">Account Type</div>
+                    <div class="info-value">{{ current_user.role|capitalize }}</div>
+                </div>
+                <div class="mb-3">
+                    <div class="info-label">Last Login</div>
+                    <div class="info-value">Today at {{ now().strftime('%H:%M') }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-8">
+        <div class="card profile-card">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0"><i class="fas fa-lock me-2"></i> Change Password</h5>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('profile') }}">
+                    <div class="mb-3">
+                        <label for="current_password" class="form-label">Current Password</label>
+                        <input type="password" class="form-control" id="current_password" name="current_password" required>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="new_password" class="form-label">New Password</label>
+                        <input type="password" class="form-control" id="new_password" name="new_password" required>
+                        <div class="form-text">Password must be at least 6 characters long.</div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="confirm_password" class="form-label">Confirm New Password</label>
+                        <input type="password" class="form-control" id="confirm_password" name="confirm_password" required>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save me-1"></i> Update Password
+                    </button>
+                </form>
+                
+                <div class="section-divider"></div>
+                
+                <h5 class="mb-3"><i class="fas fa-bell me-2"></i> Notification Preferences</h5>
+                <form>
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" id="emailAlerts" checked>
+                        <label class="form-check-label" for="emailAlerts">Email Alerts</label>
+                        <div class="form-text">Receive email notifications for important alerts.</div>
+                    </div>
+                    
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" id="dailyReports" checked>
+                        <label class="form-check-label" for="dailyReports">Daily Reports</label>
+                        <div class="form-text">Receive daily summary reports via email.</div>
+                    </div>
+                    
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" id="systemNotifications">
+                        <label class="form-check-label" for="systemNotifications">System Notifications</label>
+                        <div class="form-text">Receive notifications about system updates and maintenance.</div>
+                    </div>
+                    
+                    <button type="button" class="btn btn-outline-primary" disabled>
+                        <i class="fas fa-save me-1"></i> Save Preferences
+                    </button>
+                    <small class="text-muted ms-2">Notification preferences are currently managed system-wide.</small>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Password validation
+    document.addEventListener('DOMContentLoaded', function() {
+        const form = document.querySelector('form');
+        const newPassword = document.getElementById('new_password');
+        const confirmPassword = document.getElementById('confirm_password');
+        
+        form.addEventListener('submit', function(event) {
+            if (newPassword.value !== confirmPassword.value) {
+                event.preventDefault();
+                alert('New passwords do not match!');
+            }
+            
+            if (newPassword.value.length < 6) {
+                event.preventDefault();
+                alert('Password must be at least 6 characters long!');
+            }
+        });
+    });
+</script>
+{% endblock %}

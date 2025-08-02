@@ -1,0 +1,585 @@
+
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Velodrome Detection System{% endblock %}
+
+{% block extra_css %}
+<style>
+    .camera-container {
+        position: relative;
+        margin-bottom: 20px;
+        border-radius: 5px;
+        overflow: hidden;
+        box-shadow: 0 0.25rem 0.5rem rgba(0, 0, 0, 0.15);
+    }
+    .camera-header {
+        background-color: rgba(0, 0, 0, 0.7);
+        color: white;
+        padding: 8px 15px;
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        z-index: 10;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+    .camera-feed {
+        width: 100%;
+        height: auto;
+        display: block;
+    }
+    .camera-controls {
+        background-color: rgba(0, 0, 0, 0.7);
+        color: white;
+        padding: 8px 15px;
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        z-index: 10;
+        display: flex;
+        justify-content: center;
+        gap: 10px;
+    }
+    .camera-controls button {
+        padding: 5px 10px;
+        border-radius: 4px;
+        border: none;
+        cursor: pointer;
+        font-size: 0.8rem;
+    }
+    .stat-card {
+        border-radius: 10px;
+        box-shadow: 0 0.25rem 0.5rem rgba(0, 0, 0, 0.15);
+        transition: transform 0.3s;
+    }
+    .stat-card:hover {
+        transform: translateY(-5px);
+    }
+    .stat-icon {
+        font-size: 2.5rem;
+        opacity: 0.8;
+    }
+    .stat-value {
+        font-size: 2rem;
+        font-weight: bold;
+    }
+    .stat-label {
+        font-size: 0.9rem;
+        color: #6c757d;
+    }
+    .chart-container {
+        position: relative;
+        height: 300px;
+        margin-bottom: 20px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col">
+        <h1 class="h3"><i class="fas fa-tachometer-alt me-2"></i>Dashboard</h1>
+        <p class="text-muted">Real-time monitoring and statistics</p>
+    </div>
+    <div class="col-auto">
+        <div class="btn-group">
+            <button class="btn btn-outline-primary" id="refreshStats">
+                <i class="fas fa-sync-alt me-1"></i> Refresh
+            </button>
+            <button class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#layoutModal">
+                <i class="fas fa-th-large me-1"></i> Layout
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Statistics Overview -->
+<div class="row mb-4">
+    <div class="col-md-3 mb-3">
+        <div class="card stat-card bg-primary text-white h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="stat-value" id="totalVehicles">{{ totals.total_vehicles }}</div>
+                        <div class="stat-label">Total Vehicles</div>
+                    </div>
+                    <div class="stat-icon">
+                        <i class="fas fa-car"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="card stat-card bg-success text-white h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="stat-value" id="totalPersons">{{ totals.total_persons }}</div>
+                        <div class="stat-label">Total Persons</div>
+                    </div>
+                    <div class="stat-icon">
+                        <i class="fas fa-user"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="card stat-card bg-info text-white h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="stat-value" id="personsIn">{{ totals.persons_in }}</div>
+                        <div class="stat-label">Persons In</div>
+                    </div>
+                    <div class="stat-icon">
+                        <i class="fas fa-sign-in-alt"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="card stat-card bg-warning text-white h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="stat-value" id="personsOut">{{ totals.persons_out }}</div>
+                        <div class="stat-label">Persons Out</div>
+                    </div>
+                    <div class="stat-icon">
+                        <i class="fas fa-sign-out-alt"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <!-- Camera Feeds -->
+    <div class="col-lg-8">
+        <div class="card mb-4">
+            <div class="card-header bg-dark text-white">
+                <i class="fas fa-video me-2"></i> Camera Feeds
+            </div>
+            <div class="card-body">
+                <div class="row" id="cameraGrid">
+                    {% for camera_id in camera_ids %}
+                    <div class="col-md-6 mb-3">
+                        <div class="camera-container">
+                            <div class="camera-header">
+                                <span><i class="fas fa-video me-1"></i> {{ camera_id }}</span>
+                                <span class="camera-status" data-camera="{{ camera_id }}">
+                                    <span class="badge bg-success">Online</span>
+                                </span>
+                            </div>
+                            <img src="{{ url_for('video_feed', camera_id=camera_id) }}" class="camera-feed" alt="{{ camera_id }}">
+                            <div class="camera-controls">
+                                <button class="btn-sm btn-success camera-control" data-camera="{{ camera_id }}" data-action="start">
+                                    <i class="fas fa-play me-1"></i> Start
+                                </button>
+                                <button class="btn-sm btn-danger camera-control" data-camera="{{ camera_id }}" data-action="stop">
+                                    <i class="fas fa-stop me-1"></i> Stop
+                                </button>
+                                <button class="btn-sm btn-warning camera-control" data-camera="{{ camera_id }}" data-action="pause">
+                                    <i class="fas fa-pause me-1"></i> Pause
+                                </button>
+                                <button class="btn-sm btn-info camera-control" data-camera="{{ camera_id }}" data-action="resume">
+                                    <i class="fas fa-play me-1"></i> Resume
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Today's Statistics -->
+    <div class="col-lg-4">
+        <div class="card mb-4">
+            <div class="card-header bg-dark text-white">
+                <i class="fas fa-chart-pie me-2"></i> Today's Statistics
+            </div>
+            <div class="card-body">
+                <div class="mb-4">
+                    <h5>Vehicle Types</h5>
+                    <div class="chart-container">
+                        <canvas id="vehicleChart"></canvas>
+                    </div>
+                </div>
+                <div class="mb-4">
+                    <h5>Gender Distribution</h5>
+                    <div class="chart-container">
+                        <canvas id="genderChart"></canvas>
+                    </div>
+                </div>
+                <div class="mb-4">
+                    <h5>In/Out Flow</h5>
+                    <div class="chart-container">
+                        <canvas id="flowChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Detections -->
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header bg-dark text-white">
+                <i class="fas fa-list me-2"></i> Recent Detections
+            </div>
+            <div class="card-body">
+                <ul class="nav nav-tabs mb-3" id="detectionTabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="vehicles-tab" data-bs-toggle="tab" data-bs-target="#vehicles" type="button" role="tab">Vehicles</button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="persons-tab" data-bs-toggle="tab" data-bs-target="#persons" type="button" role="tab">Persons</button>
+                    </li>
+                </ul>
+                <div class="tab-content" id="detectionTabContent">
+                    <div class="tab-pane fade show active" id="vehicles" role="tabpanel">
+                        <div class="table-responsive">
+                            <table class="table table-striped table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Time</th>
+                                        <th>Camera</th>
+                                        <th>Type</th>
+                                        <th>License Plate</th>
+                                        <th>Confidence</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="vehicleDetections">
+                                    <!-- Vehicle detections will be loaded here -->
+                                    <tr>
+                                        <td colspan="5" class="text-center">Loading recent detections...</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="tab-pane fade" id="persons" role="tabpanel">
+                        <div class="table-responsive">
+                            <table class="table table-striped table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Time</th>
+                                        <th>Camera</th>
+                                        <th>ID</th>
+                                        <th>Gender</th>
+                                        <th>Age Group</th>
+                                        <th>Direction</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="personDetections">
+                                    <!-- Person detections will be loaded here -->
+                                    <tr>
+                                        <td colspan="6" class="text-center">Loading recent detections...</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Layout Modal -->
+<div class="modal fade" id="layoutModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Camera Layout</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">Layout Type</label>
+                    <select class="form-select" id="layoutType">
+                        <option value="grid">Grid</option>
+                        <option value="single">Single Camera</option>
+                        <option value="custom">Custom</option>
+                    </select>
+                </div>
+                <div id="singleCameraOptions" class="mb-3" style="display: none;">
+                    <label class="form-label">Select Camera</label>
+                    <select class="form-select" id="singleCamera">
+                        {% for camera_id in camera_ids %}
+                        <option value="{{ camera_id }}">{{ camera_id }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div id="gridOptions" class="mb-3">
+                    <label class="form-label">Grid Size</label>
+                    <select class="form-select" id="gridSize">
+                        <option value="2">2x2</option>
+                        <option value="3">3x3</option>
+                        <option value="4">4x4</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="applyLayout">Apply</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Initialize charts
+    const vehicleChartCtx = document.getElementById('vehicleChart').getContext('2d');
+    const genderChartCtx = document.getElementById('genderChart').getContext('2d');
+    const flowChartCtx = document.getElementById('flowChart').getContext('2d');
+    
+    // Vehicle Chart
+    const vehicleChart = new Chart(vehicleChartCtx, {
+        type: 'doughnut',
+        data: {
+            labels: ['Cars', 'Motorcycles', 'Other'],
+            datasets: [{
+                data: [{{ totals.cars }}, {{ totals.motorcycles }}, {{ totals.other_vehicles }}],
+                backgroundColor: ['#0d6efd', '#fd7e14', '#6c757d'],
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    position: 'bottom'
+                }
+            }
+        }
+    });
+    
+    // Gender Chart
+    const genderChart = new Chart(genderChartCtx, {
+        type: 'doughnut',
+        data: {
+            labels: ['Male', 'Female', 'Unknown'],
+            datasets: [{
+                data: [{{ totals.males }}, {{ totals.females }}, {{ totals.unknown_gender }}],
+                backgroundColor: ['#0d6efd', '#d63384', '#6c757d'],
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    position: 'bottom'
+                }
+            }
+        }
+    });
+    
+    // Flow Chart
+    const flowChart = new Chart(flowChartCtx, {
+        type: 'bar',
+        data: {
+            labels: ['In', 'Out'],
+            datasets: [{
+                label: 'Person Flow',
+                data: [{{ totals.persons_in }}, {{ totals.persons_out }}],
+                backgroundColor: ['#198754', '#dc3545'],
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                y: {
+                    beginAtZero: true
+                }
+            },
+            plugins: {
+                legend: {
+                    display: false
+                }
+            }
+        }
+    });
+    
+    // Camera controls
+    document.querySelectorAll('.camera-control').forEach(button => {
+        button.addEventListener('click', function() {
+            const camera = this.dataset.camera;
+            const action = this.dataset.action;
+            
+            fetch(`/api/camera/${camera}/control`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ action })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    // Update camera status
+                    updateCameraStatus(camera);
+                } else {
+                    alert(`Failed to ${action} camera: ${data.error}`);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert(`Error: ${error.message}`);
+            });
+        });
+    });
+    
+    // Update camera status
+    function updateCameraStatus(camera) {
+        fetch(`/api/camera/${camera}/status`)
+            .then(response => response.json())
+            .then(data => {
+                const statusElement = document.querySelector(`.camera-status[data-camera="${camera}"]`);
+                if (statusElement) {
+                    if (data.status === 'running') {
+                        if (data.paused) {
+                            statusElement.innerHTML = '<span class="badge bg-warning">Paused</span>';
+                        } else {
+                            statusElement.innerHTML = '<span class="badge bg-success">Online</span>';
+                        }
+                    } else {
+                        statusElement.innerHTML = '<span class="badge bg-danger">Offline</span>';
+                    }
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+            });
+    }
+    
+    // Update all camera statuses
+    function updateAllCameraStatuses() {
+        document.querySelectorAll('.camera-status').forEach(element => {
+            const camera = element.dataset.camera;
+            updateCameraStatus(camera);
+        });
+    }
+    
+    // Update statistics
+    function updateStatistics() {
+        fetch('/api/stats/current')
+            .then(response => response.json())
+            .then(data => {
+                // Update totals
+                document.getElementById('totalVehicles').textContent = data.totals.total_vehicles;
+                document.getElementById('totalPersons').textContent = data.totals.total_persons;
+                document.getElementById('personsIn').textContent = data.totals.persons_in;
+                document.getElementById('personsOut').textContent = data.totals.persons_out;
+                
+                // Update charts
+                vehicleChart.data.datasets[0].data = [
+                    data.totals.cars,
+                    data.totals.motorcycles,
+                    data.totals.other_vehicles
+                ];
+                vehicleChart.update();
+                
+                genderChart.data.datasets[0].data = [
+                    data.totals.males,
+                    data.totals.females,
+                    data.totals.unknown_gender
+                ];
+                genderChart.update();
+                
+                flowChart.data.datasets[0].data = [
+                    data.totals.persons_in,
+                    data.totals.persons_out
+                ];
+                flowChart.update();
+            })
+            .catch(error => {
+                console.error('Error:', error);
+            });
+    }
+    
+    // Layout controls
+    document.getElementById('layoutType').addEventListener('change', function() {
+        const layoutType = this.value;
+        
+        if (layoutType === 'single') {
+            document.getElementById('singleCameraOptions').style.display = 'block';
+            document.getElementById('gridOptions').style.display = 'none';
+        } else if (layoutType === 'grid') {
+            document.getElementById('singleCameraOptions').style.display = 'none';
+            document.getElementById('gridOptions').style.display = 'block';
+        } else {
+            document.getElementById('singleCameraOptions').style.display = 'none';
+            document.getElementById('gridOptions').style.display = 'none';
+        }
+    });
+    
+    document.getElementById('applyLayout').addEventListener('click', function() {
+        const layoutType = document.getElementById('layoutType').value;
+        const cameraGrid = document.getElementById('cameraGrid');
+        
+        if (layoutType === 'single') {
+            const selectedCamera = document.getElementById('singleCamera').value;
+            
+            // Hide all cameras except selected one
+            document.querySelectorAll('.camera-container').forEach(container => {
+                const cameraId = container.querySelector('.camera-header span').textContent.trim();
+                container.parentElement.style.display = cameraId === selectedCamera ? 'block' : 'none';
+            });
+            
+            // Make selected camera full width
+            document.querySelector(`.camera-container:not([style*="display: none"])`).parentElement.className = 'col-12';
+        } else if (layoutType === 'grid') {
+            const gridSize = document.getElementById('gridSize').value;
+            let colClass = 'col-md-6'; // Default 2x2
+            
+            if (gridSize === '3') {
+                colClass = 'col-md-4'; // 3x3
+            } else if (gridSize === '4') {
+                colClass = 'col-md-3'; // 4x4
+            }
+            
+            // Show all cameras and set grid size
+            document.querySelectorAll('.camera-container').forEach(container => {
+                container.parentElement.style.display = 'block';
+                container.parentElement.className = colClass + ' mb-3';
+            });
+        }
+        
+        // Close modal
+        const modal = bootstrap.Modal.getInstance(document.getElementById('layoutModal'));
+        modal.hide();
+    });
+    
+    // Refresh button
+    document.getElementById('refreshStats').addEventListener('click', function() {
+        updateStatistics();
+        updateAllCameraStatuses();
+    });
+    
+    // Initial updates
+    updateAllCameraStatuses();
+    
+    // Auto-refresh every 30 seconds
+    setInterval(updateStatistics, 30000);
+    setInterval(updateAllCameraStatuses, 30000);
+</script>
+{% endblock %}

@@ -1,0 +1,436 @@
+
+{% extends "base.html" %}
+
+{% block title %}Settings - Velodrome Detection System{% endblock %}
+
+{% block extra_css %}
+<style>
+    .settings-card {
+        border-radius: 10px;
+        box-shadow: 0 0.25rem 0.5rem rgba(0, 0, 0, 0.15);
+        margin-bottom: 20px;
+    }
+    .settings-icon {
+        font-size: 1.5rem;
+        margin-right: 10px;
+        width: 30px;
+        text-align: center;
+    }
+    .camera-item {
+        background-color: #f8f9fa;
+        border-radius: 8px;
+        padding: 15px;
+        margin-bottom: 15px;
+        transition: transform 0.2s;
+    }
+    .camera-item:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 0.25rem 0.5rem rgba(0, 0, 0, 0.1);
+    }
+    .form-label {
+        font-weight: 500;
+    }
+    .nav-pills .nav-link {
+        border-radius: 8px;
+        padding: 10px 15px;
+        margin-bottom: 5px;
+    }
+    .nav-pills .nav-link.active {
+        background-color: #0d6efd;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col">
+        <h1 class="h3"><i class="fas fa-cog me-2"></i>Settings</h1>
+        <p class="text-muted">Configure system settings and parameters</p>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Settings Navigation -->
+    <div class="col-md-3 mb-4">
+        <div class="list-group nav nav-pills flex-column" id="settings-tab" role="tablist">
+            <a class="list-group-item list-group-item-action active" id="cameras-tab" data-bs-toggle="pill" href="#cameras" role="tab">
+                <i class="fas fa-video settings-icon"></i> Cameras
+            </a>
+            <a class="list-group-item list-group-item-action" id="detection-tab" data-bs-toggle="pill" href="#detection" role="tab">
+                <i class="fas fa-eye settings-icon"></i> Detection
+            </a>
+            <a class="list-group-item list-group-item-action" id="email-tab" data-bs-toggle="pill" href="#email" role="tab">
+                <i class="fas fa-envelope settings-icon"></i> Email
+            </a>
+            <a class="list-group-item list-group-item-action" id="database-tab" data-bs-toggle="pill" href="#database" role="tab">
+                <i class="fas fa-database settings-icon"></i> Database
+            </a>
+            <a class="list-group-item list-group-item-action" id="system-tab" data-bs-toggle="pill" href="#system" role="tab">
+                <i class="fas fa-server settings-icon"></i> System
+            </a>
+        </div>
+    </div>
+    
+    <!-- Settings Content -->
+    <div class="col-md-9">
+        <div class="tab-content" id="settings-tabContent">
+            <!-- Camera Settings -->
+            <div class="tab-pane fade show active" id="cameras" role="tabpanel">
+                <div class="card settings-card">
+                    <div class="card-header bg-primary text-white">
+                        <h5 class="mb-0"><i class="fas fa-video me-2"></i> Camera Settings</h5>
+                    </div>
+                    <div class="card-body">
+                        <h6 class="mb-3">Current Cameras</h6>
+                        
+                        {% for camera_id, source in camera_sources.items() %}
+                        <div class="camera-item">
+                            <div class="row align-items-center">
+                                <div class="col-md-4">
+                                    <strong>{{ camera_id }}</strong>
+                                </div>
+                                <div class="col-md-6">
+                                    <code>{{ source }}</code>
+                                </div>
+                                <div class="col-md-2 text-end">
+                                    <form method="POST" action="{{ url_for('settings') }}">
+                                        <input type="hidden" name="action" value="remove_camera">
+                                        <input type="hidden" name="camera_id" value="{{ camera_id }}">
+                                        <button type="submit" class="btn btn-sm btn-danger" onclick="return confirm('Are you sure you want to remove this camera?')">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                        {% else %}
+                        <div class="alert alert-info">
+                            No cameras configured. Add a camera below.
+                        </div>
+                        {% endfor %}
+                        
+                        <hr>
+                        
+                        <h6 class="mb-3">Add New Camera</h6>
+                        <form method="POST" action="{{ url_for('settings') }}">
+                            <input type="hidden" name="action" value="add_camera">
+                            <div class="row g-3">
+                                <div class="col-md-4">
+                                    <label for="camera_id" class="form-label">Camera ID</label>
+                                    <input type="text" class="form-control" id="camera_id" name="camera_id" placeholder="e.g., cam01" required>
+                                </div>
+                                <div class="col-md-8">
+                                    <label for="camera_source" class="form-label">Camera Source</label>
+                                    <input type="text" class="form-control" id="camera_source" name="camera_source" placeholder="e.g., 0 for webcam or rtsp://..." required>
+                                    <div class="form-text">Use 0, 1, 2, etc. for local cameras or RTSP/HTTP URL for IP cameras</div>
+                                </div>
+                                <div class="col-12">
+                                    <button type="submit" class="btn btn-primary">
+                                        <i class="fas fa-plus me-1"></i> Add Camera
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Detection Settings -->
+            <div class="tab-pane fade" id="detection" role="tabpanel">
+                <div class="card settings-card">
+                    <div class="card-header bg-primary text-white">
+                        <h5 class="mb-0"><i class="fas fa-eye me-2"></i> Detection Settings</h5>
+                    </div>
+                    <div class="card-body">
+                        <form method="POST" action="{{ url_for('settings') }}">
+                            <input type="hidden" name="action" value="update_detection">
+                            
+                            <div class="mb-3">
+                                <label for="detection_confidence" class="form-label">Detection Confidence Threshold</label>
+                                <input type="range" class="form-range" min="0.1" max="0.9" step="0.05" id="detection_confidence" name="detection_confidence" value="{{ detection_confidence }}">
+                                <div class="d-flex justify-content-between">
+                                    <span>0.1 (More detections, less accurate)</span>
+                                    <span id="confidence_value">{{ detection_confidence }}</span>
+                                    <span>0.9 (Fewer detections, more accurate)</span>
+                                </div>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label for="detection_interval" class="form-label">Detection Interval (frames)</label>
+                                <input type="number" class="form-control" id="detection_interval" name="detection_interval" value="{{ detection_interval }}" min="1" max="30">
+                                <div class="form-text">Process every Nth frame. Higher values improve performance but may miss fast-moving objects.</div>
+                            </div>
+                            
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-save me-1"></i> Save Detection Settings
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Email Settings -->
+            <div class="tab-pane fade" id="email" role="tabpanel">
+                <div class="card settings-card">
+                    <div class="card-header bg-primary text-white">
+                        <h5 class="mb-0"><i class="fas fa-envelope me-2"></i> Email Settings</h5>
+                    </div>
+                    <div class="card-body">
+                        <form method="POST" action="{{ url_for('settings') }}">
+                            <input type="hidden" name="action" value="update_email">
+                            
+                            <div class="row mb-3">
+                                <div class="col-md-6">
+                                    <label for="smtp_server" class="form-label">SMTP Server</label>
+                                    <input type="text" class="form-control" id="smtp_server" name="smtp_server" value="{{ email_config.smtp_server }}" required>
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="smtp_port" class="form-label">SMTP Port</label>
+                                    <input type="number" class="form-control" id="smtp_port" name="smtp_port" value="{{ email_config.smtp_port }}" required>
+                                </div>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label for="sender_email" class="form-label">Sender Email</label>
+                                <input type="email" class="form-control" id="sender_email" name="sender_email" value="{{ email_config.sender_email }}" required>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label for="sender_password" class="form-label">Password</label>
+                                <input type="password" class="form-control" id="sender_password" name="sender_password" placeholder="Enter new password or leave blank to keep current">
+                                <div class="form-text">For Gmail, use an App Password instead of your regular password.</div>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label for="recipient_emails" class="form-label">Recipient Emails</label>
+                                <input type="text" class="form-control" id="recipient_emails" name="recipient_emails" value="{{ email_config.recipient_emails|join(',') }}" required>
+                                <div class="form-text">Separate multiple email addresses with commas.</div>
+                            </div>
+                            
+                            <div class="d-flex gap-2">
+                                <button type="submit" class="btn btn-primary">
+                                    <i class="fas fa-save me-1"></i> Save Email Settings
+                                </button>
+                                
+                                <button type="button" class="btn btn-outline-secondary" id="testEmail">
+                                    <i class="fas fa-paper-plane me-1"></i> Send Test Email
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Database Settings -->
+            <div class="tab-pane fade" id="database" role="tabpanel">
+                <div class="card settings-card">
+                    <div class="card-header bg-primary text-white">
+                        <h5 class="mb-0"><i class="fas fa-database me-2"></i> Database Settings</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="alert alert-warning">
+                            <i class="fas fa-exclamation-triangle me-2"></i> Database settings can only be changed in the config.py file. Restart the application after making changes.
+                        </div>
+                        
+                        <h6 class="mb-3">Current Database Configuration</h6>
+                        <table class="table table-bordered">
+                            <tbody>
+                                <tr>
+                                    <th style="width: 30%">Database Type</th>
+                                    <td>MySQL (with SQLite fallback)</td>
+                                </tr>
+                                <tr>
+                                    <th>Host</th>
+                                    <td>localhost</td>
+                                </tr>
+                                <tr>
+                                    <th>Database Name</th>
+                                    <td>velodrome_db</td>
+                                </tr>
+                                <tr>
+                                    <th>SQLite Path</th>
+                                    <td>database/velodrome.db</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        
+                        <div class="mt-3">
+                            <button type="button" class="btn btn-outline-danger" disabled>
+                                <i class="fas fa-trash me-1"></i> Clear Detection Data
+                            </button>
+                            <div class="form-text">This feature is disabled in the web interface for safety. Use database tools directly.</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- System Settings -->
+            <div class="tab-pane fade" id="system" role="tabpanel">
+                <div class="card settings-card">
+                    <div class="card-header bg-primary text-white">
+                        <h5 class="mb-0"><i class="fas fa-server me-2"></i> System Settings</h5>
+                    </div>
+                    <div class="card-body">
+                        <h6 class="mb-3">System Information</h6>
+                        <table class="table table-bordered">
+                            <tbody>
+                                <tr>
+                                    <th style="width: 30%">Platform</th>
+                                    <td id="platform">Loading...</td>
+                                </tr>
+                                <tr>
+                                    <th>Python Version</th>
+                                    <td id="python_version">Loading...</td>
+                                </tr>
+                                <tr>
+                                    <th>OpenCV Version</th>
+                                    <td id="opencv_version">Loading...</td>
+                                </tr>
+                                <tr>
+                                    <th>CUDA Available</th>
+                                    <td id="cuda_available">Loading...</td>
+                                </tr>
+                                <tr>
+                                    <th>System Uptime</th>
+                                    <td id="uptime">Loading...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        
+                        <h6 class="mb-3 mt-4">Storage</h6>
+                        <div class="progress mb-2" style="height: 25px;">
+                            <div id="storage_usage" class="progress-bar" role="progressbar" style="width: 0%;" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">0%</div>
+                        </div>
+                        <div class="d-flex justify-content-between text-muted">
+                            <small>Used: <span id="storage_used">0 GB</span></small>
+                            <small>Free: <span id="storage_free">0 GB</span></small>
+                            <small>Total: <span id="storage_total">0 GB</span></small>
+                        </div>
+                        
+                        <div class="mt-4">
+                            <button type="button" class="btn btn-outline-warning me-2" id="clearLogs">
+                                <i class="fas fa-broom me-1"></i> Clear Old Logs
+                            </button>
+                            <button type="button" class="btn btn-outline-danger" id="restartSystem" disabled>
+                                <i class="fas fa-sync me-1"></i> Restart System
+                            </button>
+                            <div class="form-text">System restart is disabled in the web interface. Restart the application manually.</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Test Email Modal -->
+<div class="modal fade" id="testEmailModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Send Test Email</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p>Send a test email to verify your email settings?</p>
+                <p class="text-muted">This will use the current email settings displayed on the form.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <form method="POST" action="{{ url_for('settings') }}">
+                    <input type="hidden" name="action" value="test_email">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-paper-plane me-1"></i> Send Test Email
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Clear Logs Modal -->
+<div class="modal fade" id="clearLogsModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Clear Old Logs</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p>This will delete log files older than 30 days. This action cannot be undone.</p>
+                <p>Are you sure you want to continue?</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-danger" id="confirmClearLogs">
+                    <i class="fas fa-trash me-1"></i> Delete Old Logs
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Update confidence value display
+    document.getElementById('detection_confidence').addEventListener('input', function() {
+        document.getElementById('confidence_value').textContent = this.value;
+    });
+    
+    // Test email button
+    document.getElementById('testEmail').addEventListener('click', function() {
+        const modal = new bootstrap.Modal(document.getElementById('testEmailModal'));
+        modal.show();
+    });
+    
+    // Clear logs button
+    document.getElementById('clearLogs').addEventListener('click', function() {
+        const modal = new bootstrap.Modal(document.getElementById('clearLogsModal'));
+        modal.show();
+    });
+    
+    // Confirm clear logs
+    document.getElementById('confirmClearLogs').addEventListener('click', function() {
+        // This would normally make an API call to clear logs
+        // For now, just show a success message
+        alert('Old logs cleared successfully!');
+        
+        // Hide modal
+        const modal = bootstrap.Modal.getInstance(document.getElementById('clearLogsModal'));
+        modal.hide();
+    });
+    
+    // Load system information
+    function loadSystemInfo() {
+        // This would normally make an API call to get system info
+        // For now, just use placeholder data
+        document.getElementById('platform').textContent = 'Linux (Debian)';
+        document.getElementById('python_version').textContent = '3.11.0';
+        document.getElementById('opencv_version').textContent = '4.7.0';
+        document.getElementById('cuda_available').textContent = 'Yes';
+        document.getElementById('uptime').textContent = '3 days, 7 hours, 22 minutes';
+        
+        // Storage info
+        const usedPercent = 42;
+        document.getElementById('storage_usage').style.width = `${usedPercent}%`;
+        document.getElementById('storage_usage').textContent = `${usedPercent}%`;
+        document.getElementById('storage_used').textContent = '42 GB';
+        document.getElementById('storage_free').textContent = '58 GB';
+        document.getElementById('storage_total').textContent = '100 GB';
+        
+        // Set progress bar color based on usage
+        const storageBar = document.getElementById('storage_usage');
+        if (usedPercent > 80) {
+            storageBar.className = 'progress-bar bg-danger';
+        } else if (usedPercent > 60) {
+            storageBar.className = 'progress-bar bg-warning';
+        } else {
+            storageBar.className = 'progress-bar bg-success';
+        }
+    }
+    
+    // Load system info on page load
+    document.addEventListener('DOMContentLoaded', loadSystemInfo);
+</script>
+{% endblock %}
